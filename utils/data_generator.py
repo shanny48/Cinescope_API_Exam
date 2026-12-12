@@ -15,7 +15,7 @@ class DataGenerator:
 
     @classmethod
     def generate_random_password(cls):
-        return "Test12345Q"
+        return f"Test{cls.faker.random_int(min=10000, max=99999)}Q"
 
     @classmethod
     def generate_movie_data(cls):
