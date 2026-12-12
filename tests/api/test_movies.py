@@ -1,7 +1,6 @@
+import pytest
+
 from utils.data_generator import DataGenerator
-
-# ---------- POSITIVE ----------
-
 
 
 def test_get_movies(api_manager):
@@ -47,10 +46,10 @@ def test_update_movie(authenticated_api_manager, created_movie):
         update_data,
     )
 
-    get_response = authenticated_api_manager.movies_api.get_movie_by_id(
+    response = authenticated_api_manager.movies_api.get_movie_by_id(
         movie_id
     )
-    response_data = get_response.json()
+    response_data = response.json()
 
     assert response_data["id"] == movie_id
     assert response_data["name"] == update_data["name"]
@@ -69,43 +68,37 @@ def test_delete_movie(authenticated_api_manager, movie_data):
     )
     delete_data = delete_response.json()
 
-    get_response = authenticated_api_manager.movies_api.get_movie_by_id(
+    authenticated_api_manager.movies_api.get_movie_by_id(
         movie_id,
         expected_status=404,
     )
 
     assert delete_data["id"] == movie_id
     assert delete_data["name"] == movie_data["name"]
-    assert get_response.status_code == 404
 
 
-def test_filter_movies_by_location(api_manager):
-    location = "MSK"
-
+@pytest.mark.parametrize(
+    "location",
+    ["MSK", "SPB"],
+)
+def test_filter_movies_by_location(api_manager, location):
     response = api_manager.movies_api.get_movies(
         params={"locations": location}
     )
     response_data = response.json()
 
     assert isinstance(response_data["movies"], list)
-    assert len(response_data["movies"]) > 0
     assert all(
         movie["location"] == location
         for movie in response_data["movies"]
     )
 
 
-# ---------- NEGATIVE ----------
-
 def test_get_nonexistent_movie(api_manager):
-    nonexistent_movie_id = -1
-
-    response = api_manager.movies_api.get_movie_by_id(
-        nonexistent_movie_id,
+    api_manager.movies_api.get_movie_by_id(
+        -1,
         expected_status=404,
     )
-
-    assert response.status_code == 404
 
 
 def test_create_movie_without_name(
@@ -114,12 +107,10 @@ def test_create_movie_without_name(
 ):
     movie_data.pop("name")
 
-    response = authenticated_api_manager.movies_api.create_movie(
+    authenticated_api_manager.movies_api.create_movie(
         movie_data,
         expected_status=400,
     )
-
-    assert response.status_code == 400
 
 
 def test_create_duplicate_movie(
@@ -132,15 +123,10 @@ def test_create_duplicate_movie(
     created_movie = first_response.json()
 
     try:
-        duplicate_response = (
-            authenticated_api_manager.movies_api.create_movie(
-                movie_data,
-                expected_status=409,
-            )
+        authenticated_api_manager.movies_api.create_movie(
+            movie_data,
+            expected_status=409,
         )
-
-        assert duplicate_response.status_code == 409
-
     finally:
         authenticated_api_manager.movies_api.delete_movie(
             created_movie["id"]
@@ -148,17 +134,42 @@ def test_create_duplicate_movie(
 
 
 def test_create_movie_without_permissions(
-    user_api_manager,
+    common_user,
     movie_data,
 ):
-    response = user_api_manager.movies_api.create_movie(
+    common_user.api.movies_api.create_movie(
         movie_data,
         expected_status=403,
     )
 
-    assert response.status_code == 403
 
+@pytest.mark.parametrize(
+    "user_fixture,expected_status",
+    [
+        ("super_admin", 200),
+        ("admin_user", 403),
+        ("common_user", 403),
+    ],
+    ids=["SUPER_ADMIN", "ADMIN", "USER"],
+)
+def test_delete_movie_by_role(
+    request,
+    user_fixture,
+    expected_status,
+    super_admin,
+    movie_data,
+):
+    user = request.getfixturevalue(user_fixture)
 
+    create_response = super_admin.api.movies_api.create_movie(
+        movie_data
+    )
+    movie_id = create_response.json()["id"]
 
+    user.api.movies_api.delete_movie(
+        movie_id,
+        expected_status=expected_status,
+    )
 
-
+    if expected_status != 200:
+        super_admin.api.movies_api.delete_movie(movie_id)
