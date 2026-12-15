@@ -3,3 +3,5 @@ requests
 faker
 
 python-dotenv
+
+pydantic>=2,<3

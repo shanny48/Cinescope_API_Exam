@@ -3,38 +3,67 @@ import pytest
 from utils.data_generator import DataGenerator
 
 
+from models.movie_models import (
+    CreateMovieRequest,
+    MovieResponse,
+    MoviesPageResponse,
+)
+
+
+
 def test_get_movies(api_manager):
     response = api_manager.movies_api.get_movies()
-    response_data = response.json()
 
-    assert isinstance(response_data["movies"], list)
-    assert isinstance(response_data["count"], int)
-    assert isinstance(response_data["pageSize"], int)
+    page = MoviesPageResponse.model_validate(response.json())
+
+    assert isinstance(page.movies, list)
+    assert page.count >= 0
+    assert page.page >= 1
+    assert page.pageSize > 0
+
+    print("Количество фильмов:", len(page.movies))
+    print("Всего фильмов:", page.count)
+
 
 
 def test_create_movie(authenticated_api_manager, movie_data):
-    response = authenticated_api_manager.movies_api.create_movie(movie_data)
+
+    movie_request = CreateMovieRequest.model_validate(movie_data)
+
+
+    response = authenticated_api_manager.movies_api.create_movie(
+        movie_request
+    )
     response_data = response.json()
 
     try:
+
         assert "id" in response_data
-        assert response_data["name"] == movie_data["name"]
-        assert response_data["price"] == movie_data["price"]
+        assert response_data["name"] == movie_request.name
+        assert response_data["price"] == movie_request.price
+
     finally:
+
         authenticated_api_manager.movies_api.delete_movie(
             response_data["id"]
         )
+
+
 
 
 def test_get_movie_by_id(api_manager, created_movie):
     movie_id = created_movie["id"]
 
     response = api_manager.movies_api.get_movie_by_id(movie_id)
-    response_data = response.json()
 
-    assert response_data["id"] == movie_id
-    assert response_data["name"] == created_movie["name"]
-    assert response_data["price"] == created_movie["price"]
+    # Проверка структуры ответа через Pydantic
+    movie = MovieResponse.model_validate(response.json())
+
+    # Проверка ожидаемых значений
+    assert movie.id == movie_id
+    assert movie.name == created_movie["name"]
+    assert movie.price == created_movie["price"]
+
 
 
 def test_update_movie(authenticated_api_manager, created_movie):

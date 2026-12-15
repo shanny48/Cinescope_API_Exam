@@ -2,6 +2,9 @@ import logging
 import os
 
 
+from pydantic import BaseModel
+
+
 class CustomRequester:
     base_headers = {
         "Content-Type": "application/json",
@@ -25,6 +28,9 @@ class CustomRequester:
         need_logging=True,
     ):
         url = f"{self.base_url}{endpoint}"
+
+        if isinstance(data, BaseModel):
+            data = data.model_dump(mode="json")
 
         response = self.session.request(
             method=method,
