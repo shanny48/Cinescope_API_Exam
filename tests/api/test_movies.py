@@ -26,27 +26,47 @@ def test_get_movies(api_manager):
 
 
 
-def test_create_movie(authenticated_api_manager, movie_data):
+
+def test_create_movie(
+    authenticated_api_manager,
+    movie_data,
+    db_helper,
+):
+    # 1. Проверяем, что фильма ещё нет в БД
+    assert db_helper.get_movie_by_name(movie_data["name"]) is None
 
     movie_request = CreateMovieRequest.model_validate(movie_data)
-
-
-    response = authenticated_api_manager.movies_api.create_movie(
-        movie_request
-    )
-    response_data = response.json()
+    movie_id = None
 
     try:
+        # 2. Создаём фильм через API
+        response = authenticated_api_manager.movies_api.create_movie(
+            movie_request
+        )
+        response_data = response.json()
+        movie_id = response_data["id"]
 
-        assert "id" in response_data
+        # Проверяем ответ API
         assert response_data["name"] == movie_request.name
         assert response_data["price"] == movie_request.price
 
-    finally:
+        # 3. Проверяем, что фильм появился в БД
+        movie_from_db = db_helper.get_movie_by_id(movie_id)
 
-        authenticated_api_manager.movies_api.delete_movie(
-            response_data["id"]
-        )
+        assert movie_from_db is not None
+        assert movie_from_db.name == movie_request.name
+        assert movie_from_db.price == movie_request.price
+
+    finally:
+        # 4. Удаляем фильм через API
+        if movie_id is not None:
+            authenticated_api_manager.movies_api.delete_movie(
+                movie_id
+            )
+
+    # 5. Проверяем, что фильма больше нет в БД
+    assert db_helper.get_movie_by_id(movie_id) is None
+
 
 
 
@@ -85,25 +105,44 @@ def test_update_movie(authenticated_api_manager, created_movie):
     assert response_data["price"] == update_data["price"]
 
 
-def test_delete_movie(authenticated_api_manager, movie_data):
+
+def test_delete_movie(
+    authenticated_api_manager,
+    movie_data,
+    db_helper,
+):
+    # Создаём фильм через API
     create_response = authenticated_api_manager.movies_api.create_movie(
         movie_data
     )
     created_movie = create_response.json()
     movie_id = created_movie["id"]
 
+    # Проверяем существование фильма в БД
+    movie_from_db = db_helper.get_movie_by_id(movie_id)
+
+    assert movie_from_db is not None, (
+        f"Фильм с ID {movie_id} отсутствует в БД"
+    )
+
+    # Удаляем фильм через API
     delete_response = authenticated_api_manager.movies_api.delete_movie(
         movie_id
     )
     delete_data = delete_response.json()
 
+    # Проверяем удаление через API
     authenticated_api_manager.movies_api.get_movie_by_id(
         movie_id,
         expected_status=404,
     )
 
+    # Проверяем удаление из PostgreSQL
+    assert db_helper.get_movie_by_id(movie_id) is None
+
     assert delete_data["id"] == movie_id
     assert delete_data["name"] == movie_data["name"]
+
 
 
 @pytest.mark.parametrize(
