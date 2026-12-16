@@ -1,7 +1,5 @@
 import pytest
-
-from utils.data_generator import DataGenerator
-
+import allure
 
 from models.movie_models import (
     CreateMovieRequest,
@@ -9,8 +7,19 @@ from models.movie_models import (
     MoviesPageResponse,
 )
 
+from utils.data_generator import DataGenerator
 
 
+
+
+
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Получение списка фильмов")
+@allure.title("Получение списка фильмов с проверкой Pydantic")
+@allure.severity(allure.severity_level.CRITICAL)
+@pytest.mark.smoke
+@pytest.mark.regression
 def test_get_movies(api_manager):
     response = api_manager.movies_api.get_movies()
 
@@ -27,6 +36,13 @@ def test_get_movies(api_manager):
 
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Создание фильма")
+@allure.title("Создание фильма с проверкой данных в PostgreSQL")
+@allure.severity(allure.severity_level.CRITICAL)
+@pytest.mark.smoke
+@pytest.mark.regression
 def test_create_movie(
     authenticated_api_manager,
     movie_data,
@@ -71,6 +87,13 @@ def test_create_movie(
 
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Получение фильма по ID")
+@allure.title("Получение фильма по ID с проверкой Pydantic")
+@allure.severity(allure.severity_level.CRITICAL)
+@pytest.mark.smoke
+@pytest.mark.regression
 def test_get_movie_by_id(api_manager, created_movie):
     movie_id = created_movie["id"]
 
@@ -86,6 +109,12 @@ def test_get_movie_by_id(api_manager, created_movie):
 
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Редактирование фильма")
+@allure.title("Обновление фильма через PATCH /movies/{id}")
+@allure.severity(allure.severity_level.NORMAL)
+@pytest.mark.regression
 def test_update_movie(authenticated_api_manager, created_movie):
     movie_id = created_movie["id"]
     update_data = DataGenerator.generate_movie_data()
@@ -106,6 +135,13 @@ def test_update_movie(authenticated_api_manager, created_movie):
 
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Удаление фильма")
+@allure.title("Удаление фильма с проверкой PostgreSQL")
+@allure.severity(allure.severity_level.CRITICAL)
+@pytest.mark.smoke
+@pytest.mark.regression
 def test_delete_movie(
     authenticated_api_manager,
     movie_data,
@@ -145,6 +181,12 @@ def test_delete_movie(
 
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Фильтрация фильмов")
+@allure.title("Фильтрация фильмов по локации {location}")
+@allure.severity(allure.severity_level.NORMAL)
+@pytest.mark.regression
 @pytest.mark.parametrize(
     "location",
     ["MSK", "SPB"],
@@ -162,6 +204,13 @@ def test_filter_movies_by_location(api_manager, location):
     )
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Негативные сценарии")
+@allure.title("Получение несуществующего фильма возвращает 404")
+@allure.severity(allure.severity_level.NORMAL)
+@pytest.mark.negative
+@pytest.mark.regression
 def test_get_nonexistent_movie(api_manager):
     api_manager.movies_api.get_movie_by_id(
         -1,
@@ -169,6 +218,13 @@ def test_get_nonexistent_movie(api_manager):
     )
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Негативные сценарии создания")
+@allure.title("Создание фильма без name возвращает 400")
+@allure.severity(allure.severity_level.NORMAL)
+@pytest.mark.negative
+@pytest.mark.regression
 def test_create_movie_without_name(
     authenticated_api_manager,
     movie_data,
@@ -181,6 +237,13 @@ def test_create_movie_without_name(
     )
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Негативные сценарии создания")
+@allure.title("Повторное создание фильма возвращает 409")
+@allure.severity(allure.severity_level.NORMAL)
+@pytest.mark.negative
+@pytest.mark.regression
 def test_create_duplicate_movie(
     authenticated_api_manager,
     movie_data,
@@ -201,6 +264,13 @@ def test_create_duplicate_movie(
         )
 
 
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Права доступа")
+@allure.title("Пользователь USER не может создавать фильмы")
+@allure.severity(allure.severity_level.CRITICAL)
+@pytest.mark.negative
+@pytest.mark.regression
 def test_create_movie_without_permissions(
     common_user,
     movie_data,
@@ -210,7 +280,7 @@ def test_create_movie_without_permissions(
         expected_status=403,
     )
 
-
+@pytest.mark.regression
 @pytest.mark.parametrize(
     "user_fixture,expected_status",
     [
@@ -220,6 +290,12 @@ def test_create_movie_without_permissions(
     ],
     ids=["SUPER_ADMIN", "ADMIN", "USER"],
 )
+
+@allure.epic("Cinescope")
+@allure.feature("Movies API")
+@allure.story("Права доступа")
+@allure.title("Удаление фильма с ролью {user_fixture}")
+@allure.severity(allure.severity_level.CRITICAL)
 def test_delete_movie_by_role(
     request,
     user_fixture,
