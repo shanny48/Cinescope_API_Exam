@@ -10,3 +10,7 @@ psycopg2-binary>=2.9,<3
 fastapi
 uvicorn
 pytest-mock
+
+allure-pytest
+pytest-check
+pytest-rerunfailures
