@@ -200,13 +200,11 @@ def test_filter_movies_by_location(api_manager, location):
     response = api_manager.movies_api.get_movies(
         params={"locations": location}
     )
-    response_data = response.json()
 
-    assert isinstance(response_data["movies"], list)
-    assert all(
-        movie["location"] == location
-        for movie in response_data["movies"]
-    )
+    page = MoviesPageResponse.model_validate(response.json())
+
+    assert isinstance(page.movies, list)
+    assert all(movie.location == location for movie in page.movies)
 
 
 @allure.epic("Cinescope")
