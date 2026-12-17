@@ -1,10 +1,7 @@
-
+from datetime import datetime
 from enum import Enum
 
 from pydantic import BaseModel, Field
-
-from datetime import datetime
-
 
 class Location(str, Enum):
     MSK = "MSK"
@@ -26,6 +23,14 @@ class Genre(BaseModel):
     name: str
 
 
+class MovieReviewResponse(BaseModel):
+    userId: str
+    rating: float
+    text: str
+    createdAt: datetime
+    user: dict
+
+
 class MovieResponse(BaseModel):
     id: int
     name: str
@@ -38,7 +43,7 @@ class MovieResponse(BaseModel):
     genreId: int
     createdAt: datetime
     genre: Genre
-    reviews: list[dict]
+    reviews: list[MovieReviewResponse]
 
 
 class MovieListItem(BaseModel):

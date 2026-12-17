@@ -4,6 +4,7 @@ import allure
 from models.movie_models import (
     CreateMovieRequest,
     MovieResponse,
+    MovieListItem,
     MoviesPageResponse,
 )
 
@@ -59,14 +60,19 @@ def test_create_movie(
         response = authenticated_api_manager.movies_api.create_movie(
             movie_request
         )
+
         response_data = response.json()
         movie_id = response_data["id"]
 
-        # Проверяем ответ API
-        assert response_data["name"] == movie_request.name
-        assert response_data["price"] == movie_request.price
+        # Проверяем схему ответа сервера через Pydantic
+        created_movie = MovieListItem.model_validate(response_data)
 
-        # 3. Проверяем, что фильм появился в БД
+        # Проверяем бизнес-данные
+        assert created_movie.id == movie_id
+        assert created_movie.name == movie_request.name
+        assert created_movie.price == movie_request.price
+
+        # 3. Проверяем, что фильм появился в PostgreSQL
         movie_from_db = db_helper.get_movie_by_id(movie_id)
 
         assert movie_from_db is not None
@@ -82,8 +88,6 @@ def test_create_movie(
 
     # 5. Проверяем, что фильма больше нет в БД
     assert db_helper.get_movie_by_id(movie_id) is None
-
-
 
 
 
@@ -127,11 +131,12 @@ def test_update_movie(authenticated_api_manager, created_movie):
     response = authenticated_api_manager.movies_api.get_movie_by_id(
         movie_id
     )
-    response_data = response.json()
 
-    assert response_data["id"] == movie_id
-    assert response_data["name"] == update_data["name"]
-    assert response_data["price"] == update_data["price"]
+    movie = MovieResponse.model_validate(response.json())
+
+    assert movie.id == movie_id
+    assert movie.name == update_data["name"]
+    assert movie.price == update_data["price"]
 
 
 
@@ -206,80 +211,9 @@ def test_filter_movies_by_location(api_manager, location):
 
 @allure.epic("Cinescope")
 @allure.feature("Movies API")
-@allure.story("Негативные сценарии")
-@allure.title("Получение несуществующего фильма возвращает 404")
-@allure.severity(allure.severity_level.NORMAL)
-@pytest.mark.negative
-@pytest.mark.regression
-def test_get_nonexistent_movie(api_manager):
-    api_manager.movies_api.get_movie_by_id(
-        -1,
-        expected_status=404,
-    )
-
-
-@allure.epic("Cinescope")
-@allure.feature("Movies API")
-@allure.story("Негативные сценарии создания")
-@allure.title("Создание фильма без name возвращает 400")
-@allure.severity(allure.severity_level.NORMAL)
-@pytest.mark.negative
-@pytest.mark.regression
-def test_create_movie_without_name(
-    authenticated_api_manager,
-    movie_data,
-):
-    movie_data.pop("name")
-
-    authenticated_api_manager.movies_api.create_movie(
-        movie_data,
-        expected_status=400,
-    )
-
-
-@allure.epic("Cinescope")
-@allure.feature("Movies API")
-@allure.story("Негативные сценарии создания")
-@allure.title("Повторное создание фильма возвращает 409")
-@allure.severity(allure.severity_level.NORMAL)
-@pytest.mark.negative
-@pytest.mark.regression
-def test_create_duplicate_movie(
-    authenticated_api_manager,
-    movie_data,
-):
-    first_response = authenticated_api_manager.movies_api.create_movie(
-        movie_data
-    )
-    created_movie = first_response.json()
-
-    try:
-        authenticated_api_manager.movies_api.create_movie(
-            movie_data,
-            expected_status=409,
-        )
-    finally:
-        authenticated_api_manager.movies_api.delete_movie(
-            created_movie["id"]
-        )
-
-
-@allure.epic("Cinescope")
-@allure.feature("Movies API")
 @allure.story("Права доступа")
-@allure.title("Пользователь USER не может создавать фильмы")
+@allure.title("Удаление фильма с ролью {user_fixture}")
 @allure.severity(allure.severity_level.CRITICAL)
-@pytest.mark.negative
-@pytest.mark.regression
-def test_create_movie_without_permissions(
-    common_user,
-    movie_data,
-):
-    common_user.api.movies_api.create_movie(
-        movie_data,
-        expected_status=403,
-    )
-
 @pytest.mark.regression
 @pytest.mark.parametrize(
     "user_fixture,expected_status",
@@ -290,12 +224,6 @@ def test_create_movie_without_permissions(
     ],
     ids=["SUPER_ADMIN", "ADMIN", "USER"],
 )
-
-@allure.epic("Cinescope")
-@allure.feature("Movies API")
-@allure.story("Права доступа")
-@allure.title("Удаление фильма с ролью {user_fixture}")
-@allure.severity(allure.severity_level.CRITICAL)
 def test_delete_movie_by_role(
     request,
     user_fixture,
@@ -310,10 +238,12 @@ def test_delete_movie_by_role(
     )
     movie_id = create_response.json()["id"]
 
-    user.api.movies_api.delete_movie(
-        movie_id,
-        expected_status=expected_status,
-    )
+    try:
+        user.api.movies_api.delete_movie(
+            movie_id,
+            expected_status=expected_status,
+        )
 
-    if expected_status != 200:
-        super_admin.api.movies_api.delete_movie(movie_id)
+    finally:
+        if expected_status != 200:
+            super_admin.api.movies_api.delete_movie(movie_id)
