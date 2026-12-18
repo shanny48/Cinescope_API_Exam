@@ -10,3 +10,6 @@ __pycache__/
 *.csv
 *.env
 .env
+# Allure generated files
+allure-results/
+allure-report/
