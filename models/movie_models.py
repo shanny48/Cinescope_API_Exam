@@ -43,6 +43,8 @@ class MovieResponse(BaseModel):
     genreId: int
     createdAt: datetime
     genre: Genre
+
+class FindOneMovieResponse(MovieResponse):
     reviews: list[MovieReviewResponse]
 
 

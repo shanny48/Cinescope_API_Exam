@@ -9,10 +9,11 @@ import pytest
 @pytest.mark.negative
 @pytest.mark.regression
 def test_get_nonexistent_movie(api_manager):
-    api_manager.movies_api.get_movie_by_id(
-        -1,
-        expected_status=404,
-    )
+    with allure.step("Запрашиваем несуществующий фильм и ожидаем HTTP 404"):
+        api_manager.movies_api.get_movie_by_id(
+            -1,
+            expected_status=404,
+        )
 
 @allure.epic("Cinescope")
 @allure.feature("Movies API")
@@ -25,12 +26,14 @@ def test_create_movie_without_name(
     authenticated_api_manager,
     movie_data,
 ):
-    movie_data.pop("name")
+    with allure.step("Удаляем обязательное поле name"):
+        movie_data.pop("name")
 
-    authenticated_api_manager.movies_api.create_movie(
-        movie_data,
-        expected_status=400,
-    )
+    with allure.step("Создаём фильм без name и ожидаем HTTP 400"):
+        authenticated_api_manager.movies_api.create_movie(
+            movie_data,
+            expected_status=400,
+        )
 
 
 @allure.epic("Cinescope")
@@ -44,20 +47,27 @@ def test_create_duplicate_movie(
     authenticated_api_manager,
     movie_data,
 ):
-    first_response = authenticated_api_manager.movies_api.create_movie(
-        movie_data
-    )
-    created_movie = first_response.json()
+    movie_id = None
 
     try:
-        authenticated_api_manager.movies_api.create_movie(
-            movie_data,
-            expected_status=409,
-        )
+        with allure.step("Создаём первый фильм"):
+            response = authenticated_api_manager.movies_api.create_movie(
+                movie_data
+            )
+            movie_id = response.json()["id"]
+
+        with allure.step("Повторно создаём фильм и ожидаем HTTP 409"):
+            authenticated_api_manager.movies_api.create_movie(
+                movie_data,
+                expected_status=409,
+            )
+
     finally:
-        authenticated_api_manager.movies_api.delete_movie(
-            created_movie["id"]
-        )
+        if movie_id is not None:
+            with allure.step("Удаляем тестовый фильм"):
+                authenticated_api_manager.movies_api.delete_movie(
+                    movie_id
+                )
 
 
 @allure.epic("Cinescope")
@@ -71,7 +81,8 @@ def test_create_movie_without_permissions(
     common_user,
     movie_data,
 ):
-    common_user.api.movies_api.create_movie(
-        movie_data,
-        expected_status=403,
-    )
+    with allure.step("Создаём фильм от имени USER и ожидаем HTTP 403"):
+        common_user.api.movies_api.create_movie(
+            movie_data,
+            expected_status=403,
+        )
