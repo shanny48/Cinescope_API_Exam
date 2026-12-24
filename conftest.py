@@ -1,20 +1,18 @@
 import pytest
 import requests
-
+from utils.tools import Tools
+from pages.login_page import CinescopeLoginPage
 from clients.api_manager import ApiManager
-from utils.data_generator import DataGenerator
 from resources.user_creds import SuperAdminCreds
 from entities.user import User
 from constants.roles import Roles
-
-
 from sqlalchemy.orm import Session
 from db_requester.db_client import get_db_session
-
 from db_requester.db_helpers import DBHelper
-
-
 from utils.data_generator import DataGenerator
+from playwright.sync_api import Page
+from pages.register_page import CinescopeRegisterPage
+from pages.movie_page import CinescopeMoviePage
 
 
 @pytest.fixture(scope="session")
@@ -225,3 +223,58 @@ def created_test_user(db_helper):
         # Cleanup после теста
         if db_helper.get_user_by_id(user.id):
             db_helper.delete_user(user)
+
+
+DEFAULT_UI_TIMEOUT = 30000
+
+
+@pytest.fixture(scope="session")
+def browser(playwright):
+    browser = playwright.chromium.launch(headless=False)
+    yield browser
+    browser.close()
+
+
+@pytest.fixture(scope="function")
+def context(browser):
+    context = browser.new_context()
+
+    context.tracing.start(
+        screenshots=True,
+        snapshots=True,
+        sources=True,
+    )
+
+    context.set_default_timeout(DEFAULT_UI_TIMEOUT)
+
+    yield context
+
+    log_name = f"trace_{Tools.get_timestamp()}.zip"
+    trace_path = Tools.files_dir(
+        "playwright_trace",
+        log_name,
+    )
+
+    context.tracing.stop(path=trace_path)
+    context.close()
+
+
+@pytest.fixture(scope="function")
+def page(context):
+    page = context.new_page()
+    yield page
+    page.close()
+
+@pytest.fixture
+def login_page(page):
+    return CinescopeLoginPage(page)
+
+@pytest.fixture
+def movie_page(page):
+    return CinescopeMoviePage(page)
+
+@pytest.fixture
+def register_page(page: Page) -> CinescopeRegisterPage:
+    register_page = CinescopeRegisterPage(page)
+    register_page.open()
+    return register_page

@@ -2,40 +2,29 @@ from playwright.sync_api import Page, expect
 
 
 def test_text_box(page: Page):
-    # Тестовые данные
-    name = "Test QA"
-    email = "test@example.com"
-    current_address = "Phuket, Thailand"
-    permanent_address = "Moscow, Russia"
-
-    # Открываем страницу
     page.goto("https://demoqa.com/text-box")
 
-    # Заполняем форму
-    page.locator("#userName").fill(name)
-    page.locator("#userEmail").fill(email)
-    page.locator("#currentAddress").fill(current_address)
-    page.locator("#permanentAddress").fill(permanent_address)
+    username_locator = "#userName"
 
-    # Проверяем значение поля до отправки
-    expect(page.locator("#userName")).to_have_value(name)
+    page.fill(username_locator, "testQa")
+    page.fill("#userEmail", "test@qa.com")
+    page.fill("#currentAddress", "Phuket, Thalang 99")
+    page.fill("#permanentAddress", "Moscow, Mashkova 1")
 
-    # Отправляем форму
-    page.locator("#submit").click()
+    page.click("button#submit")
 
-    # Проверяем результат отправки
     expect(page.locator("#output #name")).to_have_text(
-        f"Name:{name}"
+        "Name:testQa"
     )
 
     expect(page.locator("#output #email")).to_have_text(
-        f"Email:{email}"
+        "Email:test@qa.com"
     )
 
-    expect(page.locator("#output #currentAddress")).to_contain_text(
-        current_address
+    expect(page.locator("#output #currentAddress")).to_have_text(
+        "Current Address :Phuket, Thalang 99"
     )
 
-    expect(page.locator("#output #permanentAddress")).to_contain_text(
-        permanent_address
+    expect(page.locator("#output #permanentAddress")).to_have_text(
+        "Permananet Address :Moscow, Mashkova 1"
     )
