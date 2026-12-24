@@ -5,6 +5,8 @@ from playwright.sync_api import expect
 
 @allure.epic("Тестирование UI")
 @allure.feature("Отзывы")
+@allure.story("Оставление отзыва под фильмом")
+@allure.severity(allure.severity_level.CRITICAL)
 @pytest.mark.ui
 class TestMovieReview:
     @allure.title("Пользователь оставляет отзыв под фильмом")
@@ -21,21 +23,9 @@ class TestMovieReview:
         )
 
         movie_page.open()
-        print("URL:", movie_page.page.url)
-        print("TITLE:", movie_page.page.title())
-        print("TEXTAREA COUNT:", movie_page.page.locator("textarea").count())
-        print(
-            "REVIEW INPUT COUNT:",
-            movie_page.page.locator(
-                'textarea[placeholder="Написать отзыв"]'
-            ).count()
-        )
-        print(
-            "PAGE TEXT:",
-            movie_page.page.locator("body").inner_text()[:1000]
-        )
         movie_page.leave_review(review_text)
 
-        expect(
-            movie_page.page.get_by_text(review_text)
-        ).to_be_visible()
+        with allure.step("Проверить, что отзыв отображается на странице"):
+            expect(
+                movie_page.page.get_by_text(review_text)
+            ).to_be_visible()
