@@ -1,5 +1,7 @@
 import pytest
 import requests
+import allure
+import os
 from utils.tools import Tools
 from pages.login_page import CinescopeLoginPage
 from clients.api_manager import ApiManager
@@ -13,7 +15,7 @@ from utils.data_generator import DataGenerator
 from playwright.sync_api import Page
 from pages.register_page import CinescopeRegisterPage
 from pages.movie_page import CinescopeMoviePage
-
+from models.movie_models import MoviesPageResponse
 
 @pytest.fixture(scope="session")
 def session():
@@ -230,8 +232,12 @@ DEFAULT_UI_TIMEOUT = 30000
 
 @pytest.fixture(scope="session")
 def browser(playwright):
-    browser = playwright.chromium.launch(headless=False)
+    browser = playwright.chromium.launch(
+        headless=os.getenv("HEADLESS", "true").lower() != "false"
+    )
+
     yield browser
+
     browser.close()
 
 
@@ -274,7 +280,74 @@ def movie_page(page):
     return CinescopeMoviePage(page)
 
 @pytest.fixture
+def authenticated_login_page(login_page):
+    with allure.step("Открыть страницу авторизации"):
+        login_page.open()
+
+    with allure.step("Авторизоваться тестовым пользователем"):
+        response = login_page.login(
+            SuperAdminCreds.USERNAME,
+            SuperAdminCreds.PASSWORD,
+        )
+
+    with allure.step("Проверить успешный ответ авторизации"):
+        assert response.status == 201, (
+            f"Ожидался статус 201, получен {response.status}"
+        )
+
+    return login_page
+
+@pytest.fixture
 def register_page(page: Page) -> CinescopeRegisterPage:
     register_page = CinescopeRegisterPage(page)
     register_page.open()
     return register_page
+
+@pytest.fixture
+def registered_ui_user(user_session, test_user):
+    api_manager = user_session()
+
+    user_data = {
+        "email": test_user["email"],
+        "fullName": test_user["fullName"],
+        "password": test_user["password"],
+        "passwordRepeat": test_user["passwordRepeat"],
+    }
+
+    response = api_manager.auth_api.register_user(user_data)
+
+    assert response.status_code == 201
+
+    return user_data
+
+
+@pytest.fixture
+def existing_movie_id(api_manager):
+    response = api_manager.movies_api.get_movies()
+
+    movies_page = MoviesPageResponse.model_validate(
+        response.json()
+    )
+
+    published_movies = [
+        movie for movie in movies_page.movies
+        if movie.published
+    ]
+
+    assert published_movies, "На стенде нет опубликованных фильмов"
+
+    return published_movies[0].id
+
+
+@pytest.fixture
+def authenticated_login_page(login_page, registered_ui_user):
+    login_page.open()
+
+    response = login_page.login(
+        registered_ui_user["email"],
+        registered_ui_user["password"],
+    )
+
+    assert response.status == 201
+
+    return login_page

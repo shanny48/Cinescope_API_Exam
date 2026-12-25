@@ -54,7 +54,9 @@ def test_checkbox_visibility(page: Page):
     expect(home).to_be_visible()
     expect(desktop).to_be_hidden()
 
-    page.get_by_role("button", name="Toggle").first.click()
+    page.locator(
+        '[role="treeitem"][aria-expanded="false"] .rc-tree-switcher'
+    ).first.click()
 
     expect(desktop).to_be_visible()
 
