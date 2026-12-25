@@ -14,3 +14,5 @@ pytest-mock
 allure-pytest
 pytest-check
 pytest-rerunfailures
+playwright
+pytest-playwright
