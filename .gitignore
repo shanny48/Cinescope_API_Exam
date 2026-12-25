@@ -12,4 +12,6 @@ __pycache__/
 .env
 # Allure generated files
 allure-results/
+allure-report/files/playwright_trace/
 allure-report/
+files/
